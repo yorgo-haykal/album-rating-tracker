@@ -16,6 +16,23 @@ function AlbumList() {
   const [order, setOrder] = useState("desc");
 
 
+  const [filterOptions, setFilterOptions] = useState({ genres: [], artists: [] });
+
+  // Bumped after a delete so the suggestions drop genres/artists that no longer exist.
+  const [optionsVersion, setOptionsVersion] = useState(0);
+
+  useEffect(() => {
+    async function loadFilterOptions() {
+      try {
+        setFilterOptions(await apiClient('/albums/filter-options'));
+      } catch {
+        // Suggestions are a convenience; the filters still work without them.
+      }
+    }
+
+    loadFilterOptions();
+  }, [optionsVersion]);
+
   // Debounce the text filters so we don't fetch on every keystroke.
   const [debouncedGenre, setDebouncedGenre] = useState("");
   const [debouncedArtist, setDebouncedArtist] = useState("");
@@ -62,6 +79,7 @@ function AlbumList() {
 
   function handleAlbumDeleted(deletedId) {
     setAlbums((prev) => prev.filter((album) => album.id !== deletedId));
+    setOptionsVersion((v) => v + 1);
   }
 
   return (
@@ -79,6 +97,8 @@ function AlbumList() {
           setSortBy={setSortBy}
           order={order}
           setOrder={setOrder}
+          genreOptions={filterOptions.genres}
+          artistOptions={filterOptions.artists}
         />
 
         {/* Content */}

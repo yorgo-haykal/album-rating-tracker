@@ -1,5 +1,6 @@
 package com.yorgohaykal.album_rating_tracker.controller;
 
+import com.yorgohaykal.album_rating_tracker.dto.AlbumFilterOptions;
 import com.yorgohaykal.album_rating_tracker.dto.AlbumResponse;
 import com.yorgohaykal.album_rating_tracker.dto.CreateAlbumRequest;
 import com.yorgohaykal.album_rating_tracker.entity.Album;
@@ -17,8 +18,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @RestController
@@ -62,6 +65,16 @@ public class AlbumController {
         sortResponses(responses, sortBy, order);
 
         return responses;
+    }
+
+    @GetMapping("/api/albums/filter-options")
+    public AlbumFilterOptions getFilterOptions(Authentication authentication) {
+        Long userId = (Long) authentication.getPrincipal();
+
+        return new AlbumFilterOptions(
+                distinctSorted(albumRepository.findDistinctGenres(userId)),
+                distinctSorted(albumRepository.findDistinctArtists(userId))
+        );
     }
 
     @Transactional
@@ -129,6 +142,17 @@ public class AlbumController {
         response.setEmotionalImpactScore(album.getEmotionalImpactScore());
         response.setWeightedTotal(scoringService.calculateWeightedTotal(album, weights));
         return response;
+    }
+
+    // Case-insensitive de-duplication so "rock" and "Rock" show up as one suggestion.
+    private static List<String> distinctSorted(List<String> values) {
+        TreeMap<String, String> byLowerCase = new TreeMap<>();
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                byLowerCase.putIfAbsent(value.trim().toLowerCase(), value.trim());
+            }
+        }
+        return new ArrayList<>(byLowerCase.values());
     }
 
     private static String escapeLike(String value) {
