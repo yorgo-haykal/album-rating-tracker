@@ -42,7 +42,7 @@ date added.
 | Auth       | JWT-based authentication                                 |
 | External API | MusicBrainz + Cover Art Archive (album search/autofill)  |
 | DevOps     | Docker, Docker Compose (local dev), GitHub Actions (CI)   |
-| Hosting    | Render                                                      |
+| Hosting    | Render, Neon                                              |
 
 ## Data Model
 
