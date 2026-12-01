@@ -3,7 +3,10 @@ package com.yorgohaykal.album_rating_tracker.dto;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,13 +17,18 @@ import java.math.BigDecimal;
 public class CreateAlbumRequest {
 
     @NotBlank(message = "Title is required")
+    @Size(max = 255, message = "Title must be at most 255 characters")
     private String title;
 
     @NotBlank(message = "Artist is required")
+    @Size(max = 255, message = "Artist must be at most 255 characters")
     private String artist;
 
+    @Size(max = 100, message = "Genre must be at most 100 characters")
     private String genre;
 
+    @Min(value = 1000, message = "Release year must be 1000 or later")
+    @Max(value = 9999, message = "Release year must be at most 9999")
     private Integer releaseYear;
 
     @NotNull(message = "Songwriting score is required")
