@@ -1,11 +1,14 @@
 package com.yorgohaykal.album_rating_tracker.service;
 
 import com.yorgohaykal.album_rating_tracker.dto.AlbumSearchResult;
+import com.yorgohaykal.album_rating_tracker.exception.UpstreamServiceException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -21,20 +24,38 @@ public class MusicBrainzService {
     private static final String COVER_ART_BASE_URL = "https://coverartarchive.org/release-group";
     private static final String USER_AGENT = "AlbumRatingTracker/1.0 (student portfolio project)";
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private static final int TIMEOUT_MS = 5000;
+
+    private final RestTemplate restTemplate = createRestTemplate();
+
+    private static RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(TIMEOUT_MS);
+        factory.setReadTimeout(TIMEOUT_MS);
+        return new RestTemplate(factory);
+    }
+
+    // Inside a quoted Lucene phrase only backslash and double quote are special.
+    private static String escapePhrase(String value) {
+        return value.trim().replace("\\", "\\\\").replace("\"", "\\\"");
+    }
 
     public List<AlbumSearchResult> search(String albumTitle, String artist) {
         StringBuilder queryBuilder = new StringBuilder();
 
         if (albumTitle != null && !albumTitle.isBlank()) {
-            queryBuilder.append("releasegroup:\"").append(albumTitle.trim()).append("\"");
+            queryBuilder.append("releasegroup:\"").append(escapePhrase(albumTitle)).append("\"");
         }
 
         if (artist != null && !artist.isBlank()) {
             if (!queryBuilder.isEmpty()) {
                 queryBuilder.append(" AND ");
             }
-            queryBuilder.append("artist:\"").append(artist.trim()).append("\"");
+            queryBuilder.append("artist:\"").append(escapePhrase(artist)).append("\"");
+        }
+
+        if (queryBuilder.isEmpty()) {
+            throw new IllegalArgumentException("Provide an album title or an artist to search");
         }
 
         String luceneQuery = queryBuilder.toString();
@@ -51,9 +72,12 @@ public class MusicBrainzService {
         headers.set("User-Agent", USER_AGENT);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(uri, HttpMethod.GET, entity, Map.class);
-
-        return parseResults(response.getBody());
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange(uri, HttpMethod.GET, entity, Map.class);
+            return parseResults(response.getBody());
+        } catch (RestClientException e) {
+            throw new UpstreamServiceException("MusicBrainz is unavailable, please try again later", e);
+        }
     }
 
     private List<AlbumSearchResult> parseResults(Map<String, Object> body) {

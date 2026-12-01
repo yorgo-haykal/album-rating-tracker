@@ -5,6 +5,7 @@ import com.yorgohaykal.album_rating_tracker.dto.CreateAlbumRequest;
 import com.yorgohaykal.album_rating_tracker.entity.Album;
 import com.yorgohaykal.album_rating_tracker.entity.AppUser;
 import com.yorgohaykal.album_rating_tracker.entity.ScoringWeights;
+import com.yorgohaykal.album_rating_tracker.exception.NotFoundException;
 import com.yorgohaykal.album_rating_tracker.repository.AlbumRepository;
 import com.yorgohaykal.album_rating_tracker.repository.ScoringWeightsRepository;
 import com.yorgohaykal.album_rating_tracker.service.ScoringService;
@@ -98,7 +99,7 @@ public class AlbumController {
         Long userId = (Long) authentication.getPrincipal();
 
         Album album = albumRepository.findByIdAndUserId(id, userId)
-                .orElseThrow(() -> new IllegalStateException("Album not found"));
+                .orElseThrow(() -> new NotFoundException("Album not found"));
 
         albumRepository.delete(album);
 
