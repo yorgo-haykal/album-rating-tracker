@@ -1,4 +1,4 @@
-import { useCallback, useEffect , useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import AlbumCard from "../components/AlbumCard";
@@ -16,29 +16,49 @@ function AlbumList() {
   const [order, setOrder] = useState("desc");
 
 
-  const fetchAlbums = useCallback(async () => {
-    setIsLoading(true);
-    setError('');
-
-    const params = new URLSearchParams();
-    if (genreFilter.trim()) params.set('genre', genreFilter.trim());
-    if (artistFilter.trim()) params.set('artist', artistFilter.trim());
-    params.set('sortBy', sortBy);
-    params.set('order', order);
-
-    try {
-      const data = await apiClient(`/albums?${params.toString()}`);
-      setAlbums(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [genreFilter, artistFilter, sortBy, order]);
+  // Debounce the text filters so we don't fetch on every keystroke.
+  const [debouncedGenre, setDebouncedGenre] = useState("");
+  const [debouncedArtist, setDebouncedArtist] = useState("");
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedGenre(genreFilter.trim());
+      setDebouncedArtist(artistFilter.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [genreFilter, artistFilter]);
+
+  useEffect(() => {
+    // Abort the in-flight request when filters change so a slow, stale
+    // response can't overwrite a newer one.
+    const controller = new AbortController();
+
+    async function fetchAlbums() {
+      setIsLoading(true);
+      setError('');
+
+      const params = new URLSearchParams();
+      if (debouncedGenre) params.set('genre', debouncedGenre);
+      if (debouncedArtist) params.set('artist', debouncedArtist);
+      params.set('sortBy', sortBy);
+      params.set('order', order);
+
+      try {
+        const data = await apiClient(`/albums?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        setAlbums(data);
+        setIsLoading(false);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setError(err.message);
+        setIsLoading(false);
+      }
+    }
+
     fetchAlbums();
-  }, [fetchAlbums]);
+    return () => controller.abort();
+  }, [debouncedGenre, debouncedArtist, sortBy, order]);
 
   function handleAlbumDeleted(deletedId) {
     setAlbums((prev) => prev.filter((album) => album.id !== deletedId));
