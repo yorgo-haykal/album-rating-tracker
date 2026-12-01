@@ -13,7 +13,8 @@ function Navbar() {
   return (
     <nav className="bg-slate-800 border-b border-slate-700 px-6 py-4 flex items-center justify-between">
       <h1 className="text-xl font-bold">
-        <Link to="/albums" className="text-white hover:text-slate-300 transition-colors">
+        <Link to="/albums" className="flex items-center gap-2 text-white hover:text-slate-300 transition-colors">
+          <img src="/favicon.svg" alt="" className="w-7 h-7" />
           Album Rating Tracker
         </Link>
       </h1>
