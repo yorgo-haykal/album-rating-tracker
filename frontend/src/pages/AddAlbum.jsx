@@ -20,6 +20,7 @@ function AddAlbum() {
   const [searchArtist, setSearchArtist] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [isCoolingDown, setIsCoolingDown] = useState(false);
   const [searchError, setSearchError] = useState('');
 
   // Form state
@@ -27,6 +28,7 @@ function AddAlbum() {
   const [artist, setArtist] = useState('');
   const [genre, setGenre] = useState('');
   const [releaseYear, setReleaseYear] = useState('');
+  const [musicbrainzId, setMusicbrainzId] = useState(null);
   const [scores, setScores] = useState({
     songwritingScore: 5,
     productionScore: 5,
@@ -55,6 +57,9 @@ function AddAlbum() {
       setSearchError(err.message);
     } finally {
       setIsSearching(false);
+      // MusicBrainz limits requests to about one per second, so pause the button briefly.
+      setIsCoolingDown(true);
+      setTimeout(() => setIsCoolingDown(false), 1100);
     }
   }
 
@@ -62,6 +67,7 @@ function AddAlbum() {
     setTitle(result.title);
     setArtist(result.artist);
     setReleaseYear(result.releaseYear ? String(result.releaseYear) : '');
+    setMusicbrainzId(result.musicbrainzId);
     // Genre isn't provided by MusicBrainz search results, so the user fills it in manually.
     setSearchResults([]);
   }
@@ -83,6 +89,7 @@ function AddAlbum() {
           artist,
           genre: genre || null,
           releaseYear: releaseYear ? parseInt(releaseYear, 10) : null,
+          musicbrainzId,
           ...scores,
         }),
       });
@@ -129,7 +136,7 @@ function AddAlbum() {
             </div>
             <button
               type="submit"
-              disabled={isSearching}
+              disabled={isSearching || isCoolingDown}
               className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 text-white text-sm font-medium px-4 py-1.5 rounded transition-colors"
             >
               {isSearching ? 'Searching...' : 'Search'}
@@ -177,7 +184,10 @@ function AddAlbum() {
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setMusicbrainzId(null);
+                }}
                 required
                 className="w-full px-3 py-1.5 bg-slate-700 border border-slate-600 rounded text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
@@ -187,7 +197,10 @@ function AddAlbum() {
               <input
                 type="text"
                 value={artist}
-                onChange={(e) => setArtist(e.target.value)}
+                onChange={(e) => {
+                  setArtist(e.target.value);
+                  setMusicbrainzId(null);
+                }}
                 required
                 className="w-full px-3 py-1.5 bg-slate-700 border border-slate-600 rounded text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />

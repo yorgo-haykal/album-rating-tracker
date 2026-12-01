@@ -59,6 +59,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<Map<String, Object>> handleTooManyRequests(TooManyRequestsException ex) {
+        return buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+    }
+
     @ExceptionHandler(UpstreamServiceException.class)
     public ResponseEntity<Map<String, Object>> handleUpstream(UpstreamServiceException ex) {
         log.warn("Upstream service failure", ex);

@@ -9,6 +9,7 @@ import com.yorgohaykal.album_rating_tracker.entity.ScoringWeights;
 import com.yorgohaykal.album_rating_tracker.exception.NotFoundException;
 import com.yorgohaykal.album_rating_tracker.repository.AlbumRepository;
 import com.yorgohaykal.album_rating_tracker.repository.ScoringWeightsRepository;
+import com.yorgohaykal.album_rating_tracker.service.MusicBrainzService;
 import com.yorgohaykal.album_rating_tracker.service.ScoringService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -99,6 +100,7 @@ public class AlbumController {
         album.setArtist(request.getArtist());
         album.setGenre(request.getGenre());
         album.setReleaseYear(request.getReleaseYear());
+        album.setMusicbrainzId(request.getMusicbrainzId());
         album.setSongwritingScore(request.getSongwritingScore());
         album.setProductionScore(request.getProductionScore());
         album.setCohesionScore(request.getCohesionScore());
@@ -133,6 +135,9 @@ public class AlbumController {
         response.setArtist(album.getArtist());
         response.setGenre(album.getGenre());
         response.setReleaseYear(album.getReleaseYear());
+        if (album.getMusicbrainzId() != null) {
+            response.setCoverArtUrl(MusicBrainzService.coverArtUrl(album.getMusicbrainzId()));
+        }
         response.setDateAdded(album.getDateAdded());
         response.setSongwritingScore(album.getSongwritingScore());
         response.setProductionScore(album.getProductionScore());

@@ -13,6 +13,7 @@ const CRITERIA = [
 function AlbumCard({ album , onDelete}) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
 
   async function handleDelete(e) {
     e.stopPropagation();
@@ -44,10 +45,23 @@ function AlbumCard({ album , onDelete}) {
         {isDeleting ? '...' : '✕'}
       </button>
 
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <h2 className="text-white font-semibold">{album.title}</h2>
-          <p className="text-slate-400 text-sm">{album.artist}</p>
+      <div className="flex items-start justify-between gap-3 mb-2">
+        {album.coverArtUrl && !coverFailed ? (
+          <img
+            src={album.coverArtUrl}
+            alt={`${album.title} cover`}
+            loading="lazy"
+            onError={() => setCoverFailed(true)}
+            className="w-16 h-16 rounded object-cover bg-slate-700 flex-shrink-0"
+          />
+        ) : (
+          <div className="w-16 h-16 rounded bg-slate-700 flex items-center justify-center text-slate-500 text-2xl flex-shrink-0">
+            ♪
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <h2 className="text-white font-semibold truncate">{album.title}</h2>
+          <p className="text-slate-400 text-sm truncate">{album.artist}</p>
         </div>
         <span className="bg-blue-600 text-white text-sm font-bold px-2 py-1 rounded">
           {album.weightedTotal}

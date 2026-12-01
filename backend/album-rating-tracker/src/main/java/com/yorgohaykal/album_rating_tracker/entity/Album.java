@@ -34,6 +34,9 @@ public class Album {
     @Column(name = "release_year")
     private Integer releaseYear;
 
+    @Column(name = "musicbrainz_id", length = 36)
+    private String musicbrainzId;
+
     @Column(name = "date_added", nullable = false, updatable = false)
     private LocalDateTime dateAdded = LocalDateTime.now();
 

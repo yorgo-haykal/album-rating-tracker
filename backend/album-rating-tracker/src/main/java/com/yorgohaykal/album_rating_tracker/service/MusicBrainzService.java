@@ -1,6 +1,7 @@
 package com.yorgohaykal.album_rating_tracker.service;
 
 import com.yorgohaykal.album_rating_tracker.dto.AlbumSearchResult;
+import com.yorgohaykal.album_rating_tracker.exception.TooManyRequestsException;
 import com.yorgohaykal.album_rating_tracker.exception.UpstreamServiceException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -22,9 +24,19 @@ public class MusicBrainzService {
 
     private static final String MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2/release-group";
     private static final String COVER_ART_BASE_URL = "https://coverartarchive.org/release-group";
-    private static final String USER_AGENT = "AlbumRatingTracker/1.0 (student portfolio project)";
+    private static final String USER_AGENT = "AlbumRatingTracker/1.0 ( https://github.com/yorgo-haykal/album-rating-tracker )";
 
     private static final int TIMEOUT_MS = 5000;
+
+    // MusicBrainz allows about one request per second per IP, so space our calls out.
+    private static final long MIN_INTERVAL_MS = 1100;
+    private static final long MAX_QUEUE_WAIT_MS = 5000;
+
+    private long nextSlotAtMs = 0;
+
+    public static String coverArtUrl(String musicbrainzId) {
+        return COVER_ART_BASE_URL + "/" + musicbrainzId + "/front-250";
+    }
 
     private final RestTemplate restTemplate = createRestTemplate();
 
@@ -38,6 +50,30 @@ public class MusicBrainzService {
     // Inside a quoted Lucene phrase only backslash and double quote are special.
     private static String escapePhrase(String value) {
         return value.trim().replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    // Reserves the next free time slot and sleeps until it arrives. Calls queue up in
+    // order, but a queue longer than MAX_QUEUE_WAIT_MS is rejected instead of piling up.
+    private void awaitSlot() {
+        long waitMs;
+        synchronized (this) {
+            long now = System.currentTimeMillis();
+            long slot = Math.max(now, nextSlotAtMs);
+            waitMs = slot - now;
+            if (waitMs > MAX_QUEUE_WAIT_MS) {
+                throw new TooManyRequestsException("Too many searches at once, please wait a few seconds and try again");
+            }
+            nextSlotAtMs = slot + MIN_INTERVAL_MS;
+        }
+
+        if (waitMs > 0) {
+            try {
+                Thread.sleep(waitMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new UpstreamServiceException("Search was interrupted, please try again", e);
+            }
+        }
     }
 
     public List<AlbumSearchResult> search(String albumTitle, String artist) {
@@ -72,9 +108,14 @@ public class MusicBrainzService {
         headers.set("User-Agent", USER_AGENT);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
+        awaitSlot();
+
         try {
             ResponseEntity<Map> response = restTemplate.exchange(uri, HttpMethod.GET, entity, Map.class);
             return parseResults(response.getBody());
+        } catch (HttpServerErrorException.ServiceUnavailable e) {
+            // MusicBrainz answers 503 when it is rate limiting us.
+            throw new TooManyRequestsException("MusicBrainz is busy, please wait a few seconds and try again");
         } catch (RestClientException e) {
             throw new UpstreamServiceException("MusicBrainz is unavailable, please try again later", e);
         }
@@ -95,7 +136,7 @@ public class MusicBrainzService {
 
             String artist = extractArtistName(rg);
             Integer releaseYear = extractReleaseYear(rg);
-            String coverArtUrl = COVER_ART_BASE_URL + "/" + mbid + "/front-250";
+            String coverArtUrl = coverArtUrl(mbid);
 
             results.add(new AlbumSearchResult(mbid, title, artist, releaseYear, coverArtUrl));
         }

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -26,6 +27,12 @@ public class CreateAlbumRequest {
 
     @Size(max = 100, message = "Genre must be at most 100 characters")
     private String genre;
+
+    @Pattern(
+            regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            message = "MusicBrainz id must be a valid UUID"
+    )
+    private String musicbrainzId;
 
     @Min(value = 1000, message = "Release year must be 1000 or later")
     @Max(value = 9999, message = "Release year must be at most 9999")

@@ -15,6 +15,7 @@ public class AlbumResponse {
     private String artist;
     private String genre;
     private Integer releaseYear;
+    private String coverArtUrl;
     private LocalDateTime dateAdded;
     private BigDecimal songwritingScore;
     private BigDecimal productionScore;
