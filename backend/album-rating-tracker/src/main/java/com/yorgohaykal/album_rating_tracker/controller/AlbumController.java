@@ -11,6 +11,7 @@ import com.yorgohaykal.album_rating_tracker.repository.ScoringWeightsRepository;
 import com.yorgohaykal.album_rating_tracker.service.ScoringService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -37,14 +38,17 @@ public class AlbumController {
     ) {
         Long userId = (Long) authentication.getPrincipal();
 
-        List<Album> albums;
+        Specification<Album> spec = (root, query, cb) -> cb.equal(root.get("user").get("id"), userId);
         if (genre != null && !genre.isBlank()) {
-            albums = albumRepository.findByUserIdAndGenreIgnoreCase(userId, genre);
-        } else if (artist != null && !artist.isBlank()) {
-            albums = albumRepository.findByUserIdAndArtistContainingIgnoreCase(userId, artist);
-        } else {
-            albums = albumRepository.findByUserId(userId);
+            String genreLower = genre.trim().toLowerCase();
+            spec = spec.and((root, query, cb) -> cb.equal(cb.lower(root.get("genre")), genreLower));
         }
+        if (artist != null && !artist.isBlank()) {
+            String pattern = "%" + escapeLike(artist.trim().toLowerCase()) + "%";
+            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("artist")), pattern, '\\'));
+        }
+
+        List<Album> albums = albumRepository.findAll(spec);
 
         ScoringWeights weights = scoringWeightsRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException(
@@ -122,6 +126,10 @@ public class AlbumController {
         response.setEmotionalImpactScore(album.getEmotionalImpactScore());
         response.setWeightedTotal(scoringService.calculateWeightedTotal(album, weights));
         return response;
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private void sortResponses(List<AlbumResponse> responses, String sortBy, String order) {
