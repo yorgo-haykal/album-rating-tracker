@@ -14,6 +14,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Comparator;
@@ -63,12 +64,18 @@ public class AlbumController {
         return responses;
     }
 
+    @Transactional
     @PostMapping("/api/albums")
     public ResponseEntity<AlbumResponse> createAlbum(
             @Valid @RequestBody CreateAlbumRequest request,
             Authentication authentication
     ) {
         Long userId = (Long) authentication.getPrincipal();
+
+        // Resolve the weights before saving so a failure can't leave an album behind.
+        ScoringWeights weights = scoringWeightsRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No scoring weights found for user " + userId));
 
         AppUser userRef = new AppUser();
         userRef.setId(userId);
@@ -87,10 +94,6 @@ public class AlbumController {
         album.setEmotionalImpactScore(request.getEmotionalImpactScore());
 
         Album savedAlbum = albumRepository.save(album);
-
-        ScoringWeights weights = scoringWeightsRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No scoring weights found for user " + userId));
 
         return ResponseEntity.status(201).body(toResponse(savedAlbum, weights));
     }
